@@ -1,128 +1,76 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { mulberry, paintFundus } from '../lib/fundus.js';
-import { analyzeSample, analyzeUpload, askChat, downloadReport } from '../lib/api.js';
+import { analyzeUpload, askChat, downloadReport } from '../lib/api.js';
 import { getSession, newCaseId, saveCase, statusForGrade } from '../lib/store.js';
 import { buildReportPng, captureThumb, downloadPng } from '../lib/reportPng.js';
-import { gradeInfo, MACULAR_STATUS, IMAGE_QUALITY_LABEL, CLINICAL_FINDINGS } from '../lib/icdr.js';
-
-const PIPES = [
-  { k: 'quality', t: 'Quality Gate', d: 'gradability · focus · light' },
-  { k: 'enhance', t: 'Contrast Pre-gate', d: 'evens light, cuts haze' },
-  { k: 'segment', t: 'Lesion Detection', d: 'MAs · hemorrhages · exudates' },
-  { k: 'grade', t: 'ICDR Grade 0–4', d: 'severity scale + confidence' },
-  { k: 'explain', t: 'Clinical Evidence', d: 'Grad-CAM attention + report' },
-];
+import { gradeInfo, IMAGE_QUALITY_LABEL } from '../lib/icdr.js';
 
 export default function Screen() {
   const nav = useNavigate();
   const fileRef = useRef(null);
   const canvasRef = useRef(null);
   const imgRef = useRef(null);
+  const camRef = useRef(null);
   const logRef = useRef(null);
   const [meta, setMeta] = useState({ patient: '', age: 54, years: 8, eye: 'Right eye (OD)', cam: 'Portable — Remidio', name: '' });
   const [view, setView] = useState('orig');
   const [alpha, setAlpha] = useState(75);
-  const [pipe, setPipe] = useState({});
   const [busy, setBusy] = useState(false);
-  const [stage, setStage] = useState('');
   const [result, setResult] = useState(null);
   const [hasImage, setHasImage] = useState(false);
   const [toast, setToast] = useState('');
   const [savedId, setSavedId] = useState(null);
   const [perspective, setPerspective] = useState('clinician'); // 'clinician' | 'patient'
   const [showReportModal, setShowReportModal] = useState(false);
-  const [msgs, setMsgs] = useState([{ who: 'bot', html: `Photo loaded? Press <b>Analyze photo</b> — quality → ICDR grade → evidence, via the Node API. Or select a clinical sample.` }]);
+  const [msgs, setMsgs] = useState([{ who: 'bot', html: `Photo loaded? Press <b>Analyze photo</b> — quality → ICDR grade → evidence, using the MATLAB model.` }]);
   const [q, setQ] = useState('');
 
   const say = (m) => { setToast(m); clearTimeout(say._h); say._h = setTimeout(() => setToast(''), 2600); };
   useEffect(() => { logRef.current?.scrollTo(0, 99999); }, [msgs]);
 
   const paint = () => {
-    const c = canvasRef.current; if (!c) return;
+    const c = canvasRef.current, im = imgRef.current; if (!c || !im) return;
     const ctx = c.getContext('2d'); const W = c.width, H = c.height;
-    const seed = result?.seed ?? 33, grade = result?.grade ?? 2, dark = !!result?.dark;
-    if (imgRef.current) {
-      const im = imgRef.current;
-      const s = Math.max(W / im.width, H / im.height), w = im.width * s, h = im.height * s;
-      ctx.clearRect(0, 0, W, H); ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
-    } else if (hasImage) {
-      paintFundus(ctx, W, H, { seed, grade, lesions: !!result, dark });
+    const fit = (img) => {
+      const s = Math.min(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
+      ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    };
+    ctx.clearRect(0, 0, W, H); fit(im);
+    if (view === 'heat' && camRef.current) {
+      ctx.save(); ctx.globalAlpha = alpha / 100; fit(camRef.current); ctx.restore();
     }
-    if (!result) return;
-    const a = alpha / 100; const rnd = mulberry(seed + 3);
-    ctx.save();
-    if (view === 'vessel') {
-      ctx.globalAlpha = a; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.4;
-      const dx = W * 0.72, dy = H * 0.42;
-      for (let i = 0; i < 9; i++) { const an = -0.9 + i * 0.24; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.quadraticCurveTo(dx + Math.cos(an) * W * 0.24, dy + Math.sin(an) * H * 0.26, W * 0.5 + Math.cos(an) * W * 0.32, H * 0.5 + Math.sin(an) * H * 0.3); ctx.stroke(); }
-    }
-    if (view === 'lesion') {
-      ctx.globalAlpha = a;
-      const n = [0, 4, 12, 26, 30][grade] || 0;
-      for (let i = 0; i < n; i++) {
-        const x = W * (0.18 + rnd() * 0.6), y = H * (0.2 + rnd() * 0.6), isY = rnd() > 0.55;
-        ctx.strokeStyle = isY ? '#fbbf24' : '#f87171'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.arc(x, y, isY ? 9 : 7.5, 0, 7); ctx.stroke();
-      }
-    }
-    if (view === 'heat') {
-      ctx.globalAlpha = a; const r2 = mulberry(seed + 9);
-      for (let i = 0; i < 6 + grade * 3; i++) {
-        const x = W * (0.2 + r2() * 0.55), y = H * (0.22 + r2() * 0.55), r = 36 + r2() * 46;
-        const gg = ctx.createRadialGradient(x, y, 3, x, y, r);
-        gg.addColorStop(0, 'rgba(11,91,211,.85)'); gg.addColorStop(0.5, 'rgba(220,38,38,.5)'); gg.addColorStop(1, 'rgba(180,83,9,0)');
-        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-      }
-    }
-    ctx.restore();
   };
   useEffect(paint);
 
   const push = (who, html) => setMsgs((m) => [...m, { who, html }]);
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  const runSteps = async (data) => {
-    setSavedId(null); setPipe({ quality: 'run' }); setStage('checking gradability');
-    await wait(650); setPipe({ quality: data.quality < 65 ? 'bad' : 'done', enhance: 'run' }); setStage('contrast enhancement');
-    await wait(650); setPipe((p) => ({ ...p, enhance: 'done', segment: 'run' })); setStage('segmenting retinal lesions');
-    await wait(700); setPipe((p) => ({ ...p, segment: 'done', grade: 'run' })); setView('lesion');
-    await wait(650); setPipe((p) => ({ ...p, grade: 'done', explain: 'run' })); setStage('generating clinical evidence');
-    await wait(650); setPipe((p) => ({ ...p, explain: 'done' })); setView('heat');
-    setResult(data); setBusy(false); setStage('');
-    const gi = gradeInfo(data.grade);
-    push('bot', `Analysis complete. DR Classification: <b>${gi.label} — ${gi.title}</b>. Urgency: <b>${gi.urgency}</b>. Confidence: <b>${data.confidence}%</b>. Switch to Patient View for lay explanation or download the screening report.`);
-    say('Verdict ready — review findings or open report.');
-  };
-
   const onFile = (f) => {
     if (!f || !f.type.startsWith('image/')) { say('Please choose a valid fundus photograph (JPG/PNG).'); return; }
     const im = new Image();
-    im.onload = () => { imgRef.current = im; setHasImage(true); setMeta((m) => ({ ...m, name: f.name })); setResult(null); setSavedId(null); setPipe({}); setView('orig'); };
+    im.onload = () => { imgRef.current = im; setHasImage(true); setMeta((m) => ({ ...m, name: f.name })); setResult(null); setSavedId(null); camRef.current = null; setView('orig'); };
     im.src = URL.createObjectURL(f);
     fileRef.current._file = f;
   };
 
   const analyze = async () => {
     if (busy) return;
-    setBusy(true); setStage('sending to clinical model');
+    const file = fileRef.current?._file;
+    if (!file || !imgRef.current) { say('Upload a photo first.'); return; }
+    setBusy(true); setResult(null); setSavedId(null); camRef.current = null; setView('orig');
     try {
-      const data = fileRef.current?._file && imgRef.current
-        ? await analyzeUpload(fileRef.current._file)
-        : hasImage && result ? { ...result } : null;
-      if (!data) { say('Upload a photo or pick a sample first.'); setBusy(false); setStage(''); return; }
-      await runSteps(data);
-    } catch { setBusy(false); setStage(''); say('Analysis failed — try again.'); }
-  };
-
-  const sample = async (g) => {
-    if (busy) return;
-    setBusy(true); setStage('loading sample');
-    try {
-      imgRef.current = null; if (fileRef.current) fileRef.current._file = null;
-      setHasImage(true); setMeta((m) => ({ ...m, name: `sample-Grade${g}` })); setView('orig');
-      await runSteps(await analyzeSample(g));
-    } catch { setBusy(false); setStage(''); say('Sample failed — try again.'); }
+      const data = await analyzeUpload(file);
+      if (data.gradcam_path) {
+        const cam = new Image();
+        cam.onload = () => { camRef.current = cam; setView('heat'); };
+        cam.src = data.gradcam_path;
+      }
+      setResult(data);
+      const gi = gradeInfo(data.grade);
+      push('bot', `Analysis complete. DR Classification: <b>${gi.label} — ${gi.title}</b>. Confidence: <b>${data.confidence}%</b>.`);
+      say('Result ready.');
+    } catch (e) {
+      say('Analysis failed.');
+      push('bot', `No grade was produced: ${String(e.message).replace(/</g, '&lt;')}`);
+    } finally { setBusy(false); }
   };
 
   const save = () => {
@@ -141,14 +89,13 @@ export default function Screen() {
       status: statusForGrade(result.grade),
       createdAt: Date.now(),
       source: result.source || 'upload',
-      seed: result.seed,
       aid: result.trace?.aid || null,
       gradcam_path: result.gradcam_path || null,
       lesion_analysis: result.lesion_analysis || null,
       icdr_mapping: result.icdr_mapping || null,
       referable_dr: result.referable_dr,
       urgency: result.urgency,
-      model_version: result.model_version || 'seer-matlab-v1.2',
+      model_version: result.model_version,
       thumbnail: captureThumb(imgRef.current || canvasRef.current),
     });
     setSavedId(c.id);
@@ -166,7 +113,7 @@ export default function Screen() {
   };
 
   const gi = result ? gradeInfo(result.grade) : gradeInfo(0);
-  const macularStatus = result ? MACULAR_STATUS[result.grade] : 'Not assessed';
+  const macularStatus = 'Not assessed';
   const qualityStatus = result ? IMAGE_QUALITY_LABEL(result.quality) : 'Not assessed';
 
   return (
@@ -223,14 +170,9 @@ export default function Screen() {
             </div>
 
             <button className="btn btn-primary btn-block" onClick={analyze} disabled={busy} aria-busy={busy}>
-              {busy ? <><span className="spinner" aria-hidden="true" /><span aria-live="polite">{stage || 'analyzing'}<span className="dots" aria-hidden="true" /></span></> : 'Analyze Retinal Image →'}
+              {busy ? <><span className="spinner" aria-hidden="true" /><span aria-live="polite">running MATLAB model<span className="dots" aria-hidden="true" /></span></> : 'Analyze Retinal Image →'}
             </button>
 
-            <div className="sample-btns">
-              <button onClick={() => sample(0)} disabled={busy}><span className="dotS" style={{ background: '#0e9f8a' }} />Sample · No Apparent DR <span style={{ marginLeft: 'auto' }} className="mono">Grade 0</span></button>
-              <button onClick={() => sample(2)} disabled={busy}><span className="dotS" style={{ background: '#b45309' }} />Sample · Moderate NPDR <span style={{ marginLeft: 'auto' }} className="mono">Grade 2</span></button>
-              <button onClick={() => sample(4)} disabled={busy}><span className="dotS" style={{ background: '#dc2626' }} />Sample · Proliferative DR <span style={{ marginLeft: 'auto' }} className="mono">Grade 4</span></button>
-            </div>
           </div>
         </section>
 
@@ -245,7 +187,7 @@ export default function Screen() {
               <div className="viewer-empty">
                 <div style={{ fontSize: 28 }}>◉</div>
                 <b>Upload a fundus image to begin</b>
-                <p>…or select a calibrated sample.</p>
+                <p>JPG or PNG.</p>
               </div>
             ) : (
               <canvas ref={canvasRef} width={880} height={620} aria-label="Fundus photograph with AI localization layer" />
@@ -255,9 +197,7 @@ export default function Screen() {
             <span className="tag">VIEW</span>
             {[
               ['orig', 'Original Photo'],
-              ['vessel', 'Vasculature'],
-              ['lesion', 'Lesion Markers'],
-              ['heat', 'Attention Map'],
+              ['heat', 'Grad-CAM'],
             ].map(([k, t]) => (
               <button key={k} className="chip" aria-pressed={view === k} onClick={() => setView(k)}>{t}</button>
             ))}
@@ -267,21 +207,6 @@ export default function Screen() {
               aria-label="Overlay strength"
               style={{ width: 100, accentColor: 'var(--primary)', marginLeft: 'auto' }}
             />
-          </div>
-          {view === 'lesion' && (
-            <div style={{ padding: '7px 14px', background: 'var(--surface)', borderBottom: '1px solid var(--line)', display: 'flex', gap: 14, fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--muted)' }}>
-              <span><i style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: '#f87171', marginRight: 5 }} />Microaneurysms / Hemorrhages</span>
-              <span><i style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: '#fbbf24', marginRight: 5 }} />Hard Exudates</span>
-            </div>
-          )}
-          <div className="pipe">
-            {PIPES.map((p, i) => (
-              <div className="pstep" key={p.k} data-state={pipe[p.k] || ''}>
-                <span className="n">{i + 1}</span>
-                <span><b>{p.t}</b> — {p.d}</span>
-                <small>{pipe[p.k] === 'done' ? 'done ✓' : pipe[p.k] === 'run' ? 'working…' : pipe[p.k] === 'bad' ? 'limited quality' : 'waiting'}</small>
-              </div>
-            ))}
           </div>
         </section>
 
@@ -309,7 +234,7 @@ export default function Screen() {
                   {result ? `${gi.label} — ${gi.title}` : 'No photo analyzed yet'}
                 </h3>
                 <p>
-                  {result ? result.action : 'Upload a photo or pick a sample to receive a clinical screening result.'}
+                  {result ? result.action : 'Upload a photo to receive a screening result.'}
                 </p>
               </div>
 
@@ -332,7 +257,7 @@ export default function Screen() {
                 <div className="macular-box-title">MACULAR STATUS (ASSESSED SEPARATELY)</div>
                 <div className="macular-box-val">
                   <span>Macular Edema</span>
-                  <span className={`finding-badge ${result?.grade >= 2 ? 'suspected' : result ? 'not-detected' : 'unknown'}`}>
+                  <span className={`finding-badge ${'unknown'}`}>
                     {macularStatus}
                   </span>
                 </div>
@@ -363,30 +288,15 @@ export default function Screen() {
 
                 {perspective === 'clinician' ? (
                   <div>
-                    <div className="tag" style={{ marginBottom: 6 }}>KEY RETINAL FINDINGS (ICDR-ALIGNED)</div>
+                    <div className="tag" style={{ marginBottom: 6 }}>MODEL PROBABILITY BY GRADE</div>
                     <ul className="findings">
-                      {result ? (
-                        [
-                          { name: 'Microaneurysms', state: result.grade >= 1 ? 'detected' : 'not-detected', text: result.grade >= 1 ? 'Capillary wall micro-outpouchings identified' : 'Not detected' },
-                          { name: 'Retinal Hemorrhages', state: result.grade >= 2 ? 'detected' : 'not-detected', text: result.grade >= 3 ? 'Multi-quadrant blot hemorrhages present' : result.grade === 2 ? 'Small intraretinal hemorrhages detected' : 'Not detected' },
-                          { name: 'Hard Exudates', state: result.grade >= 2 ? 'detected' : 'not-detected', text: result.grade >= 2 ? 'Lipid / lipoprotein deposits detected' : 'Not detected' },
-                          { name: 'Cotton-Wool Spots', state: result.grade >= 3 ? 'suspected' : 'not-detected', text: result.grade >= 3 ? 'Nerve fibre layer infarcts suspected' : 'Not detected' },
-                          { name: 'Venous Beading', state: result.grade >= 3 ? 'suspected' : 'not-detected', text: result.grade >= 3 ? 'Focal venous calibre changes suspected (4-2-1 criteria)' : 'Not detected' },
-                          { name: 'Intraretinal Microvascular Abnormalities (IRMA)', state: result.grade >= 3 ? 'suspected' : 'not-detected', text: result.grade >= 3 ? 'Abnormal branching patterns suspected' : 'Not detected' },
-                          { name: 'Neovascularization', state: result.grade >= 4 ? 'detected' : 'not-detected', text: result.grade >= 4 ? 'Abnormal new vessel growth at disc or elsewhere (PDR marker)' : 'Not detected' },
-                        ].map((f, i) => (
-                          <li key={i} className="finding-row">
-                            <div>
-                              <b className="finding-name">{f.name}</b>
-                              <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{f.text}</span>
-                            </div>
-                            <span className={`finding-badge ${f.state}`}>
-                              {f.state === 'detected' ? 'Detected' : f.state === 'suspected' ? 'Suspected' : 'Not detected'}
-                            </span>
-                          </li>
-                        ))
-                      ) : (
-                        <li className="finding-row"><span className="muted">No findings on file.</span></li>
+                      {result?.probabilities ? result.probabilities.map((p, g) => (
+                        <li key={g} className="finding-row">
+                          <b className="finding-name">{gradeInfo(g).short}</b>
+                          <span className="mono">{(p * 100).toFixed(1)}%</span>
+                        </li>
+                      )) : (
+                        <li className="finding-row"><span className="muted">No result yet.</span></li>
                       )}
                     </ul>
                   </div>
@@ -451,7 +361,7 @@ export default function Screen() {
                 ))}
               </div>
               <div className="quick">
-                {['What did you see?', 'Why this grade?', 'What next?', 'Macular edema status?'].map((qq) => (
+                {['Why this grade?', 'What next?'].map((qq) => (
                   <button key={qq} onClick={() => send(qq)}>{qq}</button>
                 ))}
               </div>
@@ -522,13 +432,8 @@ export default function Screen() {
                 {/* Findings & Macular Status */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: 14, marginBottom: 16 }}>
                   <div>
-                    <h4 style={{ margin: '0 0 6px', fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--muted)' }}>Key Retinal Findings</h4>
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
-                      <li>Microaneurysms: <b>{result.grade >= 1 ? 'Detected' : 'Not detected'}</b></li>
-                      <li>Retinal Hemorrhages: <b>{result.grade >= 2 ? 'Detected' : 'Not detected'}</b></li>
-                      <li>Hard Exudates: <b>{result.grade >= 2 ? 'Detected' : 'Not detected'}</b></li>
-                      <li>Neovascularization: <b>{result.grade >= 4 ? 'Detected (PDR)' : 'Not detected'}</b></li>
-                    </ul>
+                    <h4 style={{ margin: '0 0 6px', fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--muted)' }}>Referable disease</h4>
+                    <p style={{ margin: 0, fontSize: 13 }}><b>{result.referable_dr ? 'Yes, referral advised' : 'No'}</b></p>
                   </div>
                   <div>
                     <h4 style={{ margin: '0 0 6px', fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--muted)' }}>Macular Status</h4>

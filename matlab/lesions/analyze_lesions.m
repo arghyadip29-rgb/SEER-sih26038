@@ -103,6 +103,7 @@ function lesionResults = analyze_lesions(img, mask, optDiscCenter)
         'IT', struct('ma', maIT, 'ex', exIT, 'hem', hemIT, 'soft', softIT), ...
         'IN', struct('ma', maIN, 'ex', exIN, 'hem', hemIN, 'soft', softIN) ...
     );
-    lesionResults.table = quadrantTable;
+    lesionResults.table = cell2struct(quadrantTable, {'lesion_type', 'count', 'quadrant'}, 2);
+    lesionResults.validated = false;   % rule-based candidates, never measured against IDRiD masks
     lesionResults.quadrantConvention = 'Superior Temporal (ST), Superior Nasal (SN), Inferior Temporal (IT), Inferior Nasal (IN) partitioned relative to retinal center';
 end

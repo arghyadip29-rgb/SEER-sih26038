@@ -1,0 +1,175 @@
+     26.3s  81 images 363 masks
+    342.0s  [multi] epoch 5 loss 0.751 val AUPR 0.5377
+    420.1s  [multi] epoch 10 loss 0.683 val AUPR 0.5578
+    500.7s  [multi] epoch 15 loss 0.627 val AUPR 0.6090
+    582.8s  [multi] epoch 20 loss 0.589 val AUPR 0.6044
+    665.8s  [multi] epoch 25 loss 0.520 val AUPR 0.6211
+    750.0s  [multi] epoch 30 loss 0.489 val AUPR 0.6202
+    834.7s  [multi] epoch 35 loss 0.469 val AUPR 0.6146
+    919.2s  [multi] epoch 40 loss 0.452 val AUPR 0.6163
+   1004.0s  [multi] epoch 45 loss 0.445 val AUPR 0.6232
+   1089.1s  [multi] epoch 50 loss 0.423 val AUPR 0.6211
+   1173.7s  [multi] epoch 55 loss 0.406 val AUPR 0.6205
+   1258.5s  [multi] epoch 60 loss 0.414 val AUPR 0.6192
+   1340.1s  [MA] epoch 5 loss 0.813 val AUPR 0.3964
+   1421.2s  [MA] epoch 10 loss 0.746 val AUPR 0.4182
+   1501.8s  [MA] epoch 15 loss 0.700 val AUPR 0.4234
+   1583.0s  [MA] epoch 20 loss 0.645 val AUPR 0.4021
+   1663.2s  [MA] epoch 25 loss 0.591 val AUPR 0.3988
+   1742.9s  [MA] epoch 30 loss 0.549 val AUPR 0.3987
+   1823.3s  [MA] epoch 35 loss 0.529 val AUPR 0.4092
+   1903.3s  [MA] epoch 40 loss 0.482 val AUPR 0.3936
+   1983.9s  [MA] epoch 45 loss 0.464 val AUPR 0.3926
+   2065.9s  [MA] epoch 50 loss 0.468 val AUPR 0.3946
+   2147.2s  [MA] epoch 55 loss 0.450 val AUPR 0.3854
+   2228.8s  [MA] epoch 60 loss 0.443 val AUPR 0.3869
+   2311.4s  [HE] epoch 5 loss 0.627 val AUPR 0.6305
+   2393.0s  [HE] epoch 10 loss 0.534 val AUPR 0.6012
+   2474.5s  [HE] epoch 15 loss 0.493 val AUPR 0.4867
+   2556.4s  [HE] epoch 20 loss 0.407 val AUPR 0.5798
+   2638.5s  [HE] epoch 25 loss 0.382 val AUPR 0.5693
+   2720.5s  [HE] epoch 30 loss 0.340 val AUPR 0.5988
+   2802.6s  [HE] epoch 35 loss 0.323 val AUPR 0.6460
+   2884.6s  [HE] epoch 40 loss 0.314 val AUPR 0.6210
+   2966.7s  [HE] epoch 45 loss 0.291 val AUPR 0.6327
+   3048.5s  [HE] epoch 50 loss 0.298 val AUPR 0.6588
+   3131.2s  [HE] epoch 55 loss 0.286 val AUPR 0.6734
+   3213.9s  [HE] epoch 60 loss 0.263 val AUPR 0.6807
+   3297.6s  [EX] epoch 5 loss 0.422 val AUPR 0.8017
+   3380.7s  [EX] epoch 10 loss 0.372 val AUPR 0.8163
+   3462.8s  [EX] epoch 15 loss 0.332 val AUPR 0.7885
+   3545.2s  [EX] epoch 20 loss 0.309 val AUPR 0.8033
+   3627.2s  [EX] epoch 25 loss 0.288 val AUPR 0.8250
+   3709.6s  [EX] epoch 30 loss 0.288 val AUPR 0.8074
+   3791.0s  [EX] epoch 35 loss 0.264 val AUPR 0.8086
+   3872.4s  [EX] epoch 40 loss 0.245 val AUPR 0.8106
+   3953.9s  [EX] epoch 45 loss 0.234 val AUPR 0.8124
+   4035.7s  [EX] epoch 50 loss 0.248 val AUPR 0.8111
+   4117.5s  [EX] epoch 55 loss 0.236 val AUPR 0.8076
+   4199.0s  [EX] epoch 60 loss 0.231 val AUPR 0.8127
+   4281.9s  [SE] epoch 5 loss 0.680 val AUPR 0.4493
+   4363.2s  [SE] epoch 10 loss 0.589 val AUPR 0.4561
+   4444.3s  [SE] epoch 15 loss 0.543 val AUPR 0.5339
+   4525.4s  [SE] epoch 20 loss 0.484 val AUPR 0.4560
+   4606.5s  [SE] epoch 25 loss 0.415 val AUPR 0.5177
+   4687.3s  [SE] epoch 30 loss 0.372 val AUPR 0.4759
+   4768.1s  [SE] epoch 35 loss 0.365 val AUPR 0.4810
+   4848.7s  [SE] epoch 40 loss 0.310 val AUPR 0.5269
+   4929.6s  [SE] epoch 45 loss 0.311 val AUPR 0.5433
+   5010.6s  [SE] epoch 50 loss 0.342 val AUPR 0.5295
+   5091.8s  [SE] epoch 55 loss 0.308 val AUPR 0.5215
+   5173.2s  [SE] epoch 60 loss 0.318 val AUPR 0.5491
+   5255.2s  [OD] epoch 5 loss 0.317 val AUPR 0.9767
+   5336.5s  [OD] epoch 10 loss 0.176 val AUPR 0.9894
+   5417.9s  [OD] epoch 15 loss 0.138 val AUPR 0.9898
+   5498.6s  [OD] epoch 20 loss 0.100 val AUPR 0.9897
+   5579.1s  [OD] epoch 25 loss 0.075 val AUPR 0.9904
+   5659.8s  [OD] epoch 30 loss 0.070 val AUPR 0.9924
+   5740.3s  [OD] epoch 35 loss 0.065 val AUPR 0.9867
+   5820.8s  [OD] epoch 40 loss 0.059 val AUPR 0.9860
+   5901.1s  [OD] epoch 45 loss 0.054 val AUPR 0.9873
+   5981.8s  [OD] epoch 50 loss 0.052 val AUPR 0.9886
+   6062.1s  [OD] epoch 55 loss 0.050 val AUPR 0.9882
+   6142.8s  [OD] epoch 60 loss 0.053 val AUPR 0.9885
+   6188.4s  scored IDRiD test image 55
+   6194.0s  scored IDRiD test image 56
+   6199.8s  scored IDRiD test image 57
+   6205.4s  scored IDRiD test image 58
+   6211.0s  scored IDRiD test image 59
+   6216.7s  scored IDRiD test image 60
+   6222.4s  scored IDRiD test image 61
+   6228.1s  scored IDRiD test image 62
+   6233.7s  scored IDRiD test image 63
+   6239.3s  scored IDRiD test image 64
+   6245.0s  scored IDRiD test image 65
+   6250.5s  scored IDRiD test image 66
+   6256.1s  scored IDRiD test image 67
+   6261.8s  scored IDRiD test image 68
+   6267.4s  scored IDRiD test image 69
+   6273.1s  scored IDRiD test image 70
+   6278.6s  scored IDRiD test image 71
+   6284.0s  scored IDRiD test image 72
+   6289.7s  scored IDRiD test image 73
+   6295.4s  scored IDRiD test image 74
+   6301.0s  scored IDRiD test image 75
+   6306.6s  scored IDRiD test image 76
+   6312.0s  scored IDRiD test image 77
+   6317.4s  scored IDRiD test image 78
+   6323.0s  scored IDRiD test image 79
+   6328.6s  scored IDRiD test image 80
+   6334.5s  scored IDRiD test image 81
+   7251.1s  lesion features 100/2932
+   7638.1s  lesion features 200/2932
+   8028.2s  lesion features 300/2932
+   8412.4s  lesion features 400/2932
+   8796.8s  lesion features 500/2932
+   9178.3s  lesion features 600/2932
+   9561.7s  lesion features 700/2932
+   9944.7s  lesion features 800/2932
+  10327.2s  lesion features 900/2932
+  10718.9s  lesion features 1000/2932
+  11108.2s  lesion features 1100/2932
+  11503.5s  lesion features 1200/2932
+  11890.3s  lesion features 1300/2932
+  12273.2s  lesion features 1400/2932
+  12653.1s  lesion features 1500/2932
+  13040.4s  lesion features 1600/2932
+  13425.4s  lesion features 1700/2932
+  13810.8s  lesion features 1800/2932
+  14194.9s  lesion features 1900/2932
+  14581.9s  lesion features 2000/2932
+  14971.7s  lesion features 2100/2932
+  15354.7s  lesion features 2200/2932
+  15744.5s  lesion features 2300/2932
+  16132.0s  lesion features 2400/2932
+  16510.8s  lesion features 2500/2932
+  16889.8s  lesion features 2600/2932
+  17270.5s  lesion features 2700/2932
+  17658.2s  lesion features 2800/2932
+  18027.3s  lesion features 2900/2932
+  18570.1s  lesion features 100/365
+  18958.7s  lesion features 200/365
+  19333.3s  lesion features 300/365
+  20034.0s  lesion features 100/365
+  20420.4s  lesion features 200/365
+  20800.4s  lesion features 300/365
+  21088.6s  [grader image_only] epoch 1 val QWK 0.8361
+  21130.9s  [grader image_only] epoch 2 val QWK 0.8454
+  21172.8s  [grader image_only] epoch 3 val QWK 0.8553
+  21214.9s  [grader image_only] epoch 4 val QWK 0.8627
+  21257.3s  [grader image_only] epoch 5 val QWK 0.8773
+  21299.5s  [grader image_only] epoch 6 val QWK 0.8622
+  21341.6s  [grader image_only] epoch 7 val QWK 0.8573
+  21383.8s  [grader image_only] epoch 8 val QWK 0.8832
+  21426.1s  [grader image_only] epoch 9 val QWK 0.8805
+  21468.4s  [grader image_only] epoch 10 val QWK 0.8689
+  21510.5s  [grader image_only] epoch 11 val QWK 0.8726
+  21552.6s  [grader image_only] epoch 12 val QWK 0.8986
+  21594.7s  [grader image_only] epoch 13 val QWK 0.8749
+  21636.7s  [grader image_only] epoch 14 val QWK 0.8840
+  21678.8s  [grader image_only] epoch 15 val QWK 0.8920
+  21721.1s  [grader image_only] epoch 16 val QWK 0.8829
+  21763.4s  [grader image_only] epoch 17 val QWK 0.8782
+  21805.8s  [grader image_only] epoch 18 val QWK 0.8755
+  21848.2s  [grader image_only] epoch 19 val QWK 0.8869
+  21890.7s  [grader image_only] epoch 20 val QWK 0.8772
+  21942.5s  [grader fusion] epoch 1 val QWK 0.8408
+  21985.2s  [grader fusion] epoch 2 val QWK 0.8751
+  22028.0s  [grader fusion] epoch 3 val QWK 0.8897
+  22070.7s  [grader fusion] epoch 4 val QWK 0.9072
+  22113.2s  [grader fusion] epoch 5 val QWK 0.9049
+  22155.5s  [grader fusion] epoch 6 val QWK 0.8954
+  22197.8s  [grader fusion] epoch 7 val QWK 0.9131
+  22240.5s  [grader fusion] epoch 8 val QWK 0.8885
+  22282.8s  [grader fusion] epoch 9 val QWK 0.9081
+  22325.0s  [grader fusion] epoch 10 val QWK 0.8926
+  22367.5s  [grader fusion] epoch 11 val QWK 0.8999
+  22409.8s  [grader fusion] epoch 12 val QWK 0.9039
+  22451.9s  [grader fusion] epoch 13 val QWK 0.8953
+  22494.4s  [grader fusion] epoch 14 val QWK 0.8975
+  22536.6s  [grader fusion] epoch 15 val QWK 0.8907
+  22578.7s  [grader fusion] epoch 16 val QWK 0.8936
+  22621.1s  [grader fusion] epoch 17 val QWK 0.9015
+  22663.6s  [grader fusion] epoch 18 val QWK 0.9037
+  22706.2s  [grader fusion] epoch 19 val QWK 0.8989
+  22748.5s  [grader fusion] epoch 20 val QWK 0.9059

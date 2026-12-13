@@ -1,68 +1,50 @@
-function evalResults = evaluate_model(yTrue, yPredScores, threshold)
-% EVALUATE_MODEL Evaluates DR classification performance and Referable DR metrics
-%
-% Toolboxes required:
-%   - Statistics and Machine Learning Toolbox
-%
-% Inputs:
-%   yTrue       - Vector of true DR grades (0..4)
-%   yPredScores - Matrix of predicted class probabilities [N x 5] or referable probabilities [N x 1]
-%   threshold   - Decision threshold for referable DR (default 0.50)
-%
-% Outputs:
-%   evalResults - Struct with Sensitivity, Specificity, Accuracy, F1, ROC-AUC, ConfMat
+function r = evaluate_model(yTrue, scores, threshold)
+% EVALUATE_MODEL  Referable-DR (grade >= 2) and 5-grade metrics.
+%   yTrue  - true grades 0..4;  scores - N x 5 class probabilities
+% Requires: Statistics and Machine Learning Toolbox
 
-    if nargin < 3 || isempty(threshold)
-        threshold = 0.50;
-    end
+    yTrue = double(yTrue(:));
+    scores = double(scores);
+    truth = yTrue >= 2;
+    refScore = sum(scores(:, 3:5), 2);
+    pred = refScore >= threshold;
 
-    % Define binary Ground Truth: Referable DR is Grade >= 2
-    binaryTrue = (yTrue >= 2);
+    TP = sum(pred & truth);   FN = sum(~pred & truth);
+    TN = sum(~pred & ~truth); FP = sum(pred & ~truth);
+    [~, idx] = max(scores, [], 2);
+    grades = idx - 1;
+    C = confusionmat(yTrue, grades, 'Order', 0:4);
 
-    if size(yPredScores, 2) == 5
-        % Sum probabilities for Grade 2, 3, 4
-        refScores = sum(yPredScores(:, 3:5), 2);
-    else
-        refScores = yPredScores;
-    end
+    % Quadratic weighted kappa
+    [i, j] = meshgrid(0:4, 0:4);
+    W = (i - j).^2 / 16;
+    E = sum(C, 2) * sum(C, 1) / sum(C(:));
+    kappa = 1 - sum(W(:) .* C(:)) / sum(W(:) .* E(:));
 
-    binaryPred = (refScores >= threshold);
+    [~, ~, ~, auc] = perfcurve(truth, refScore, true);
 
-    % Confusion Matrix components for Referable DR
-    TP = sum(binaryPred == 1 & binaryTrue == 1);
-    TN = sum(binaryPred == 0 & binaryTrue == 0);
-    FP = sum(binaryPred == 1 & binaryTrue == 0);
-    FN = sum(binaryPred == 0 & binaryTrue == 1);
+    r = struct('n', numel(yTrue), 'threshold', threshold, ...
+        'TP', TP, 'TN', TN, 'FP', FP, 'FN', FN, ...
+        'referable_sensitivity', 100 * TP / max(1, TP + FN), ...
+        'sensitivity_ci95', wilson(TP, TP + FN), ...
+        'referable_specificity', 100 * TN / max(1, TN + FP), ...
+        'specificity_ci95', wilson(TN, TN + FP), ...
+        'referable_accuracy', 100 * (TP + TN) / numel(yTrue), ...
+        'precision', 100 * TP / max(1, TP + FP), ...
+        'roc_auc', auc, ...
+        'five_grade_accuracy', 100 * mean(grades == yTrue), ...
+        'quadratic_weighted_kappa', kappa, ...
+        'confusion_matrix', C);
 
-    sensitivity = (TP / max(1, (TP + FN))) * 100;
-    specificity = (TN / max(1, (TN + FP))) * 100;
-    accuracy = ((TP + TN) / max(1, (TP + TN + FP + FN))) * 100;
-    precision = (TP / max(1, (TP + FP))) * 100;
-    f1 = 2 * (precision * sensitivity) / max(1e-5, (precision + sensitivity));
+    fprintf('n=%d  sensitivity %.2f%%  specificity %.2f%%  AUC %.3f  5-grade acc %.2f%%  QWK %.3f\n', ...
+        r.n, r.referable_sensitivity, r.referable_specificity, auc, r.five_grade_accuracy, kappa);
+end
 
-    % Multi-class grade confusion matrix
-    [~, maxGradePred] = max(yPredScores, [], 2);
-    maxGradePred = maxGradePred - 1;
-    confMatMulti = confusionmat(yTrue, maxGradePred);
-
-    evalResults = struct();
-    evalResults.TP = TP;
-    evalResults.TN = TN;
-    evalResults.FP = FP;
-    evalResults.FN = FN;
-    evalResults.sensitivity = sensitivity;
-    evalResults.specificity = specificity;
-    evalResults.accuracy = accuracy;
-    evalResults.precision = precision;
-    evalResults.f1_score = f1 / 100;
-    evalResults.threshold = threshold;
-    evalResults.target_sensitivity_achieved = (sensitivity >= 90.0);
-    evalResults.target_specificity_achieved = (specificity >= 85.0);
-    evalResults.confusion_matrix = confMatMulti;
-
-    fprintf('\n--- DR Screening Evaluation Summary ---\n');
-    fprintf('Referable DR Sensitivity: %.2f%% (Target >90%%: %s)\n', sensitivity, string(evalResults.target_sensitivity_achieved));
-    fprintf('Referable DR Specificity: %.2f%% (Target >85%%: %s)\n', specificity, string(evalResults.target_specificity_achieved));
-    fprintf('Overall Accuracy: %.2f%% | F1-Score: %.3f\n', accuracy, evalResults.f1_score);
-    fprintf('TP: %d | TN: %d | FP: %d | FN: %d\n', TP, TN, FP, FN);
+function ci = wilson(k, n)
+% 95% Wilson score interval, in percent
+    if n == 0, ci = [0 100]; return; end
+    z = 1.959964; p = k / n;
+    centre = p + z^2 / (2 * n);
+    half = z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2));
+    ci = 100 * [centre - half, centre + half] / (1 + z^2 / n);
 end

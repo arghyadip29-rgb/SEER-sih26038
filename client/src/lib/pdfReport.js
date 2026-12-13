@@ -250,12 +250,7 @@ export async function downloadDoctorReportPdf(caseData) {
 
   y += 7;
 
-  const lesionRows = caseData.lesion_analysis?.table || [
-    { lesion_type: 'Microaneurysms (MA)', count: grade >= 1 ? '14' : '0', quadrant: 'ST: 5, SN: 4, IT: 3, IN: 2' },
-    { lesion_type: 'Retinal Hemorrhages (HE)', count: grade >= 2 ? '9' : '0', quadrant: 'ST: 3, SN: 2, IT: 2, IN: 2' },
-    { lesion_type: 'Hard Exudates (EX)', count: grade >= 2 ? '11' : '0', quadrant: 'ST: 4, SN: 3, IT: 2, IN: 2' },
-    { lesion_type: 'Soft Exudates / CWS', count: grade >= 3 ? '4' : '0', quadrant: 'ST: 1, SN: 1, IT: 1, IN: 1' },
-  ];
+  const lesionRows = caseData.lesion_analysis?.table || [];
 
   lesionRows.forEach((row, i) => {
     const rowBg = i % 2 === 0 ? COLORS.surface : COLORS.surface2;

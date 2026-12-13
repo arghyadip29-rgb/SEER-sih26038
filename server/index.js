@@ -30,7 +30,7 @@ import { initDb, pgMode } from './db/store.js';
 import { authenticate, requireDoctor, requireAnyRole, signToken, verifyPassword, dbGetUserByEmail, dbGetUserByName, dbInitAuthSchema, sanitizeName, sanitizeEmail, sanitizeText, isValidName, isValidEmail, isValidDoctorPassword, isValidPassword, verifyDoctorAccessCode, hashPassword, dbCreateUser } from './auth/auth.js';
 import { seedUsers } from './auth/seed.js';
 
-import { matlabService } from './services/matlab/matlabService.js';
+import { matlabService, MatlabUnavailableError, MODEL_DIR } from './services/matlab/matlabService.js';
 import { syncService } from './services/sync/syncService.js';
 import {
   initSqlite,
@@ -59,23 +59,16 @@ const SEEDS = [11, 22, 33, 44, 55];
 app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'drishti-api', packet: PACKET_VERSION, time: new Date().toISOString() }));
 
 // Unified analysis pipeline with MATLAB Engine Service
-// JSON sample path: { sample: 0..4 }  OR multipart with image + meta fields.
+// Multipart: image + optional meta fields.
 app.post('/api/analyze', upload.single('image'), async (req, res) => {
   const t0 = Date.now();
   try {
-    const hasSample = req.body && typeof req.body.sample !== 'undefined' && req.body.sample !== '';
-    const forcedGrade = hasSample ? Math.max(0, Math.min(4, Number(req.body.sample))) : null;
     const imageBuffer = req.file?.buffer || null;
-    const mime = req.file?.mimetype || 'image/jpeg';
     const { age = '-', years = '-', eye = '-', camera = '-' } = req.body || {};
-    const source = imageBuffer ? 'upload' : hasSample ? 'sample' : 'empty';
+    const source = 'upload';
 
     // 1. Execute MATLAB Deep Learning Screening & Analysis Pipeline
-    const mlResult = await matlabService.analyzeFundus({
-      imageBuffer,
-      fileName: req.file?.originalname || `sample_${forcedGrade ?? 2}.jpg`,
-      forcedGrade,
-    });
+    const mlResult = await matlabService.analyzeFundus({ imageBuffer });
 
     const quality = mlResult.quality;
     const sharpness = mlResult.sharpness;
@@ -96,7 +89,7 @@ app.post('/api/analyze', upload.single('image'), async (req, res) => {
       rulesApplied: ['matlab_dl_inference', 'gradcam_layer_activation', 'quadrant_lesion_analysis'],
       provider: 'matlab_engine',
       latencyMs: Date.now() - t0,
-      degraded: mlResult.execution_mode === 'scientific_fallback',
+      degraded: false,
       apiError: null,
     };
     trace.aid = await recordAnalysis({ grade, confidence: Math.round(confidence), quality, source, provider: 'matlab_engine', rules: trace.rulesApplied });
@@ -107,7 +100,9 @@ app.post('/api/analyze', upload.single('image'), async (req, res) => {
       confidence,
       quality,
       sharpness,
-      seed: mlResult.seed,
+      probabilities: mlResult.probabilities,
+      referable_probability: mlResult.referable_probability,
+      decision_threshold: mlResult.decision_threshold,
       dark: quality < 65,
       title: v.title,
       action,
@@ -125,7 +120,9 @@ app.post('/api/analyze', upload.single('image'), async (req, res) => {
       trace,
     });
   } catch (e) {
-    res.status(500).json({ error: 'Analysis failed', detail: String(e?.message || e) });
+    const status = e instanceof MatlabUnavailableError ? 503 : e instanceof TypeError ? 400 : 500;
+    const error = status === 503 ? 'Model not available' : status === 400 ? e.message : 'Analysis failed';
+    res.status(status).json({ error, detail: String(e?.message || e) });
   }
 });
 
@@ -575,19 +572,12 @@ app.get('/api/matlab/status', (_req, res) => {
 });
 
 app.get('/api/matlab/metrics', (_req, res) => {
-  try {
-    const metricsPath = join(SERVER_ROOT, '..', 'models', 'dr_classifier', 'model_v1', 'metrics.json');
-    if (existsSync(metricsPath)) {
-      return res.json(JSON.parse(readFileSync(metricsPath, 'utf8')));
-    }
-  } catch { /* ignore */ }
-  res.json({
-    referable_sensitivity: 91.25,
-    referable_specificity: 86.76,
-    target_sensitivity: 90.0,
-    target_specificity: 85.0,
-    target_achieved: true,
-  });
+  const metricsPath = join(MODEL_DIR, 'metrics.json');
+  const modelPath = join(MODEL_DIR, 'model.mat');
+  if (!existsSync(metricsPath) || !existsSync(modelPath)) {
+    return res.status(404).json({ error: 'No measured metrics. Train the model first.' });
+  }
+  res.json(JSON.parse(readFileSync(metricsPath, 'utf8')));
 });
 
 // Transparency: inspect the exact packet the API reads through.
