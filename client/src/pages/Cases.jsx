@@ -139,13 +139,8 @@ export function CaseDetail() {
     setTimeout(() => location.reload(), 900);
   };
 
-  // Lesion table sample/derived
-  const lesionTable = c.lesion_analysis?.table || [
-    { lesion_type: 'Microaneurysms', count: c.grade >= 1 ? 14 : 0, quadrant: 'ST: 5, SN: 4, IT: 3, IN: 2' },
-    { lesion_type: 'Retinal Hemorrhages', count: c.grade >= 2 ? 9 : 0, quadrant: 'ST: 3, SN: 2, IT: 2, IN: 2' },
-    { lesion_type: 'Hard Exudates', count: c.grade >= 2 ? 11 : 0, quadrant: 'ST: 4, SN: 3, IT: 2, IN: 2' },
-    { lesion_type: 'Soft Exudates (CWS)', count: c.grade >= 3 ? 4 : 0, quadrant: 'ST: 1, SN: 1, IT: 1, IN: 1' },
-  ];
+  // Rule-based lesion candidates from MATLAB (not validated)
+  const lesionTable = c.lesion_analysis?.table || [];
 
   return (
     <div className="page">
@@ -634,7 +629,7 @@ export function CaseDetail() {
                       <tr>
                         <td style={{ border: '1px solid #e2e8f0', padding: '6px 10px', color: 'var(--muted)' }}>Lesion summary</td>
                         <td style={{ border: '1px solid #e2e8f0', padding: '6px 10px', fontSize: 12.5 }}>
-                          {lesionTable.filter((l) => Number(l.count) > 0).map((l) => `${l.lesion_type}: ${l.count}`).join(' · ') || 'No lesions detected'}
+                          {lesionTable.filter((l) => Number(l.count) > 0).map((l) => `${l.lesion_type}: ${l.count}`).join(' · ') || 'Not assessed'}
                         </td>
                       </tr>
                     </tbody>

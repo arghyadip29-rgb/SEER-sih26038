@@ -1,6 +1,6 @@
 // Comprehensive automated test suite for SEER Diabetic Retinopathy screening prototype
 import assert from 'assert';
-import { matlabService } from '../server/services/matlab/matlabService.js';
+import { matlabService, MatlabUnavailableError } from '../server/services/matlab/matlabService.js';
 import {
   initSqlite,
   sqliteInsertPatient,
@@ -35,47 +35,22 @@ async function main() {
   console.log('SEER DR SCREENING PROTOTYPE — AUTOMATED TEST SUITE');
   console.log('====================================================\n');
 
-  // 1. MATLAB Service Tests
-  await test('MATLAB Service Status & Toolboxes', async () => {
-    const st = matlabService.getStatus();
-    assert.ok(st.status, 'Expected status');
-    assert.strictEqual(st.toolboxes.length, 6, 'Expected 6 required toolboxes');
-    assert.ok(st.toolboxes.includes('Deep Learning Toolbox'));
-    assert.ok(st.toolboxes.includes('Image Processing Toolbox'));
-    assert.ok(st.toolboxes.includes('Computer Vision Toolbox'));
+  // 1. MATLAB bridge: must refuse rather than invent a grade
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2000, 128)]);
+
+  await test('Rejects input that is not a JPG or PNG', async () => {
+    await assert.rejects(matlabService.analyzeFundus({ imageBuffer: Buffer.from('not an image') }), TypeError);
   });
 
-  await test('MATLAB Fundus Preprocessing & Inference (Grade 2)', async () => {
-    const mockImage = Buffer.alloc(1024 * 12, 128); // 12KB mock buffer
-    const res = await matlabService.analyzeFundus({
-      imageBuffer: mockImage,
-      fileName: 'fundus_test.jpg',
-      forcedGrade: 2,
-    });
-    assert.strictEqual(res.grade, 2, 'Grade should match');
-    assert.strictEqual(res.referable_dr, true, 'Grade 2 must be Referable DR');
-    assert.ok(res.confidence >= 50 && res.confidence <= 100, 'Confidence in [50, 100]');
-    assert.ok(res.gradcam_path.includes('.png'), 'Grad-CAM path returned');
-    assert.ok(res.lesion_analysis?.table?.length >= 3, 'Lesions table generated');
-    assert.ok(res.icdr_mapping?.icdr_category.includes('Moderate'), 'ICDR mapped correctly');
-  });
-
-  await test('Grad-CAM Heatmap Overlay File Generation', async () => {
-    const mockImage = Buffer.alloc(5000, 200);
-    const res = await matlabService.analyzeFundus({ imageBuffer: mockImage, forcedGrade: 3 });
-    assert.ok(res.gradcam_path, 'Expected Grad-CAM path');
-    assert.strictEqual(res.referable_dr, true, 'Grade 3 must be Referable DR');
-  });
-
-  await test('4-Quadrant Lesion Analysis & Convention', async () => {
-    const mockImage = Buffer.alloc(5000, 150);
-    const res = await matlabService.analyzeFundus({ imageBuffer: mockImage, forcedGrade: 2 });
-    const la = res.lesion_analysis;
-    assert.ok(la.quadrant_breakdown.ST, 'Superior Temporal quadrant present');
-    assert.ok(la.quadrant_breakdown.SN, 'Superior Nasal quadrant present');
-    assert.ok(la.quadrant_breakdown.IT, 'Inferior Temporal quadrant present');
-    assert.ok(la.quadrant_breakdown.IN, 'Inferior Nasal quadrant present');
-    assert.ok(la.coordinate_convention.includes('Superior Temporal'));
+  await test('Fails without MATLAB instead of returning a grade', async () => {
+    const saved = process.env.MATLAB_PATH;
+    delete process.env.MATLAB_PATH;
+    try {
+      await assert.rejects(matlabService.analyzeFundus({ imageBuffer: jpeg }), MatlabUnavailableError);
+      assert.strictEqual(matlabService.getStatus().status, 'unavailable');
+    } finally {
+      if (saved) process.env.MATLAB_PATH = saved;
+    }
   });
 
   // 2. SQLite Database & Offline-first Tests

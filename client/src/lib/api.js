@@ -1,18 +1,6 @@
-// API client — talks to Express backend, falls back to local mock when offline.
-import { gradeInfo, FALLBACK_FINDINGS, offlineChatResponse } from './icdr.js';
+// API client — talks to Express backend, grading requires the server.
+import { gradeInfo, offlineChatResponse } from './icdr.js';
 import { getToken } from './store.js';
-
-// ICDR-aligned fallback verdicts for offline mode
-function buildLocalVerdict(g) {
-  const gi = gradeInfo(g);
-  return {
-    title: `${gi.label} — ${gi.title}`,
-    action: gi.action,
-    conf: [96, 88, 91, 93, 94][g] ?? 88,
-    cls: g >= 3 ? 'refer' : g === 0 ? 'clear' : 'watch',
-    findings: FALLBACK_FINDINGS[g] || [],
-  };
-}
 
 async function tryFetch(url, opts, timeoutMs = 9000) {
   const ctl = new AbortController();
@@ -25,33 +13,14 @@ async function tryFetch(url, opts, timeoutMs = 9000) {
   } finally { clearTimeout(t); }
 }
 
-export function localGradeFromFileMeta(name = '', size = 0) {
-  let s = 0; for (const c of name) s += c.charCodeAt(0);
-  s += size % 997;
-  const seed = (s % 90) + 5;
-  const m = s % 5;
-  return { grade: [0, 1, 2, 2, 4][m], seed, dark: false };
-}
-
-export async function analyzeSample(sample) {
-  try {
-    return await tryFetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sample }) }, 120000);
-  } catch {
-    const v = buildLocalVerdict(sample);
-    return { grade: sample, confidence: v.conf, quality: 84, sharpness: 'Sharp · even light', seed: [11, 22, 33, 44, 55][sample], dark: false, findings: v.findings, title: v.title, action: v.action, source: 'local-fallback' };
-  }
-}
-
+// No offline grading: if the model cannot be reached, say so.
 export async function analyzeUpload(file) {
   const fd = new FormData();
   fd.append('image', file);
-  try {
-    return await tryFetch('/api/analyze', { method: 'POST', body: fd }, 120000);
-  } catch {
-    const d = localGradeFromFileMeta(file.name, file.size);
-    const v = buildLocalVerdict(d.grade);
-    return { grade: d.grade, confidence: v.conf, quality: 88, sharpness: 'Sharp · even light', seed: d.seed, dark: false, findings: v.findings, title: v.title, action: v.action, source: 'local-fallback' };
-  }
+  const r = await fetch('/api/analyze', { method: 'POST', body: fd, signal: AbortSignal.timeout(200000) });
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !data) throw new Error(data?.detail || data?.error || `Server error ${r.status}`);
+  return data;
 }
 
 export async function askChat(question, context) {
